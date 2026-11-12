@@ -13,27 +13,31 @@ def qa_resource_show(context, data_dict):
     '''
     Returns the QA and Archival information for a package or resource.
     '''
-    model = context['model']
-    session = context['session']
-    # user = context.get('user')
-    # p.toolkit.check_access('qa_resource_show', context, data_dict)
+    
+    p.toolkit.check_access('qa_resource_show', context, data_dict)
 
     res_id = p.toolkit.get_or_bust(data_dict, 'id')
-    res = session.query(model.Resource).get(res_id)
-    if not res:
-        raise p.toolkit.ObjectNotFound
-
-    archival = Archival.get_for_resource(res_id)
-    qa = QA.get_for_resource(res_id)
-    pkg = res.resource_group.package
-    return_dict = {
-        'name': pkg.name,
-        'title': pkg.title,
-        'id': res.id
+    try:
+        res = p.toolkit.get_action('resource_show')(context, {'id': res_id})
+        archival = Archival.get_for_resource(res_id)
+        qa = QA.get_for_resource(res_id)
+        pkg = res.resource_group.package
+        return_dict = {
+            'name': pkg.name,
+            'title': pkg.title,
+            'id': res.id
         }
-    return_dict['archival'] = archival.as_dict()
-    return_dict.update(qa.as_dict())
-    return return_dict
+        return_dict['archival'] = archival.as_dict()
+        return_dict.update(qa.as_dict())
+        return return_dict
+
+    except p.toolkit.NotAuthorized:
+        if p.toolkit.config.get(u'ckan.auth.reveal_private_datasets'):
+            if p.toolkit.current_user.is_authenticated:
+                raise
+        raise p.toolkit.ObjectNotFound
+    except p.toolkit.ObjectNotFound:
+        raise
 
 
 @p.toolkit.side_effect_free
@@ -42,15 +46,18 @@ def qa_package_openness_show(context, data_dict):
     Returns the QA score for a package, aggregating the
     scores of its resources.
     '''
-    model = context['model']
-    session = context['session']
     p.toolkit.check_access('qa_package_openness_show', context, data_dict)
 
     dataset_id = p.toolkit.get_or_bust(data_dict, 'id')
-    dataset = session.query(model.Package).get(dataset_id)
-    if not dataset:
+    try:
+        dataset = p.toolkit.get_action('package_show')(context, {'id': dataset_id})
+        qa_objs = QA.get_for_package(dataset.id)
+        qa_dict = aggregate_qa_for_a_dataset(qa_objs)
+        return qa_dict
+    except p.toolkit.NotAuthorized:
+        if p.toolkit.config.get(u'ckan.auth.reveal_private_datasets'):
+            if p.toolkit.current_user.is_authenticated:
+                raise
         raise p.toolkit.ObjectNotFound
-
-    qa_objs = QA.get_for_package(dataset.id)
-    qa_dict = aggregate_qa_for_a_dataset(qa_objs)
-    return qa_dict
+    except p.toolkit.ObjectNotFound:
+        raise
