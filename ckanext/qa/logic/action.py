@@ -13,7 +13,7 @@ def qa_resource_show(context, data_dict):
     '''
     Returns the QA and Archival information for a package or resource.
     '''
-    
+
     p.toolkit.check_access('qa_resource_show', context, data_dict)
 
     res_id = p.toolkit.get_or_bust(data_dict, 'id')
