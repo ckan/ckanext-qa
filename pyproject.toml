@@ -39,3 +39,10 @@ build-backend = "setuptools.build_meta"
 
 [project.entry-points."ckan.plugins"]
 qa = "ckanext.qa.plugin:QAPlugin"
+
+
+[tool.ruff]
+line-length = 127
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
